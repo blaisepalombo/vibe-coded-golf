@@ -1,0 +1,26 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Connection check</title><h1>Checking</h1><pre id="o"></pre><script src="config.js"></script><script>
+async function fbRoom(d,db,me,code){const room=d.ref(db,'rooms/'+code),mine=d.ref(db,'rooms/'+code+'/'+me),P=new Map([[me,{peer:me,sameTab:true,presence:{}}]]),H=new Set,E=new Set,off=[];let cur={},dead=false;
+ const fire=()=>{if(!dead)H.forEach(f=>f())},fail=e=>{if(dead)return;dead=true;off.forEach(f=>f());E.forEach(f=>f(e))},put=()=>d.set(mine,JSON.stringify(cur));
+ const see=q=>{if(q.key===me)return;try{const v=JSON.parse(q.val());if(v&&typeof v==='object'){P.set(q.key,{peer:q.key,sameTab:false,presence:v});fire()}}catch(_){}};
+ /* fill the room before the first screen, so a full or closed room fails here and not halfway through a hole */
+ (await d.get(room)).forEach(q=>{see(q)});await d.onDisconnect(mine).remove();await put();
+ off.push(d.onChildAdded(room,see,fail),d.onChildChanged(room,see,fail),d.onChildRemoved(room,q=>{if(q.key!==me&&P.delete(q.key))fire()},fail));
+ /* a locked phone loses its line: put it back as soon as it wakes up */
+ let first=true;off.push(d.onValue(d.ref(db,'.info/connected'),q=>{if(first){first=q.val()!==true;return}if(q.val()===true&&!dead){d.onDisconnect(mine).remove().catch(()=>{});put().catch(()=>{})}}));
+ return{peers:()=>[...P.values()],onPeers(f,e){H.add(f);if(e)E.add(e);setTimeout(fire,0);return()=>{H.delete(f);E.delete(e)}},
+  async presence(p){if(dead)return;for(const k in p)if(p[k]===null)delete cur[k];else cur[k]=p[k];P.get(me).presence=cur;await put()},
+  async leave(){if(dead)return;dead=true;off.forEach(f=>f());await d.remove(mine);await d.onDisconnect(mine).cancel()}}}
+
+const o=document.getElementById('o'),say=t=>{o.textContent+=t+'\n'},wait=t=>new Promise(r=>setTimeout(r,t));
+(async()=>{try{const B='https://www.gstatic.com/firebasejs/13.5.1/firebase-',[a,u,d]=await Promise.all(['app','auth','database'].map(n=>import(B+n+'.js')));say('sdk loaded');
+const who=async n=>{const app=a.initializeApp(window.FIREBASE_CONFIG,n),au=u.initializeAuth(app,{persistence:u.inMemoryPersistence}),id=(await u.signInAnonymously(au)).user;return{id:id.uid,user:id,db:d.getDatabase(app)}};
+const X=await who('x'),Y=await who('y');say('two players signed in: '+(X.id!==Y.id));
+const code=String(1000+Math.floor(Math.random()*9000)),rx=await fbRoom(d,X.db,X.id,code);await rx.presence({n:'One'});const ry=await fbRoom(d,Y.db,Y.id,code);await ry.presence({n:'Two'});
+let got=0,t0=0,ms=[];ry.onPeers(()=>{const p=ry.peers().find(p=>!p.sameTab);if(p&&p.presence.s===got+1){got++;ms.push(Math.round(performance.now()-t0))}},e=>say('LOST '+e.code));await wait(500);
+say('they see each other: '+(rx.peers().length===2&&ry.peers().length===2)+' '+ry.peers().map(p=>p.presence.n));
+for(let i=1;i<=10;i++){t0=performance.now();rx.presence({s:i});await wait(250)}say('updates received '+got+' of 10, ms '+ms);
+const no=async(n,f)=>{try{await f();say('NOT BLOCKED: '+n)}catch(e){say('blocked: '+n)}};
+await no('changing another player',()=>d.set(d.ref(X.db,'rooms/'+code+'/'+Y.id),'x'));await no('listing all rooms',()=>d.get(d.ref(X.db,'rooms')));await no('writing elsewhere',()=>d.set(d.ref(X.db,'junk'),'x'));await no('huge message',()=>d.set(d.ref(X.db,'rooms/'+code+'/'+X.id),'x'.repeat(5000)));
+d.goOffline(X.db);await wait(1500);say('one drops off, other sees '+ry.peers().length);d.goOnline(X.db);await wait(2500);say('comes back, other sees '+ry.peers().length);
+await rx.leave();await wait(500);say('one leaves, other sees '+ry.peers().length);await ry.leave();say('room empty: '+!(await d.get(d.ref(Y.db,'rooms/'+code))).exists());
+await X.user.delete();await Y.user.delete();say('ALL DONE')}catch(e){say('FAILED '+(e.code||'')+' '+e.message)}})()</script>
