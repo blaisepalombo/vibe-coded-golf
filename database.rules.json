@@ -1,0 +1,15 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      "$room": {
+        ".read": "auth !== null && $room.matches(/^[0-9]{4}$/)",
+        "$player": {
+          ".write": "auth !== null && auth.uid === $player && $room.matches(/^[0-9]{4}$/)",
+          ".validate": "newData.isString() && newData.val().length < 3000"
+        }
+      }
+    }
+  }
+}
