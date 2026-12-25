@@ -1,0 +1,45 @@
+name: VibeCodedGolf
+options:
+  deploymentTarget:
+    iOS: "16.4"
+settings:
+  base:
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+targets:
+  VibeCodedGolf:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - path: Web
+        type: folder
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.blaisepalombo.vibecodedgolf
+        PRODUCT_NAME: VibeCodedGolf
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: AG4SK353YX
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Vibe Golf
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        ITSAppUsesNonExemptEncryption: false
+        UIRequiresFullScreen: true
+        UIStatusBarHidden: true
+        UILaunchScreen:
+          UIColorName: Sky
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+schemes:
+  VibeCodedGolf:
+    build:
+      targets:
+        VibeCodedGolf: all
