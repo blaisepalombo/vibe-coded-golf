@@ -23,7 +23,7 @@ jobs:
           done
       - name: Get App Store Connect ready
         run: |
-          python3 -m venv "$RUNNER_TEMP/v" && "$RUNNER_TEMP/v/bin/pip" -q install 'pyjwt[crypto]'
+          python3 -m venv "$RUNNER_TEMP/v" && "$RUNNER_TEMP/v/bin/pip" -q install pyjwt==2.10.1 cryptography==44.0.0
           "$RUNNER_TEMP/v/bin/python" ios/asc.py
       - run: ./ios/prepare.sh
       - name: Build

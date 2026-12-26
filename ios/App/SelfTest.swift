@@ -26,7 +26,7 @@ enum SelfTest {
 
     private static func waitThen(_ web: WKWebView, js: String, tries: Int) {
         after(1) {
-            web.evaluateJavaScript("typeof golf==='object'&&!!document.querySelector('.hm')") { ready, _ in
+            web.evaluateJavaScript("(()=>{const s=document.querySelector('[data-a=tskip]');if(s)s.click();return typeof golf==='object'&&!!document.querySelector('.hm')})()") { ready, _ in
                 guard ready as? Bool == true else {
                     if tries < 90 { waitThen(web, js: js, tries: tries + 1) } else { say("ERROR the game never opened") }
                     return
