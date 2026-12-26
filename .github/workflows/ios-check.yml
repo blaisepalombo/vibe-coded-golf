@@ -48,6 +48,7 @@ jobs:
             grep -q 'SELFTEST READY' "shots/$S.txt" && ! grep -q 'SELFTEST ERROR' "shots/$S.txt" || BAD=1
             lim 90 xcrun simctl io "$ID" screenshot "shots/$S.png" >/dev/null || BAD=1
             sips -r 270 "shots/$S.png" >/dev/null
+            sips -s format jpeg -s formatOptions 95 "shots/$S.png" --out "shots/$S.jpg" >/dev/null && rm "shots/$S.png"
             xcrun simctl terminate "$ID" $APP || true
           done
           grep -q 'Your match' shots/online.txt || BAD=1
