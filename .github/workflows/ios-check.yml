@@ -25,7 +25,7 @@ jobs:
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/build \
             CODE_SIGNING_ALLOWED=NO -quiet
       - name: Play it on a simulator
-        timeout-minutes: 14
+        timeout-minutes: 22
         run: |
           set -uo pipefail
           lim() { perl -e 'alarm shift; exec @ARGV' "$@"; }
@@ -36,20 +36,19 @@ jobs:
           lim 200 xcrun simctl install "$ID" ios/build/Build/Products/Debug-iphonesimulator/VibeCodedGolf.app || exit 1
           echo installed
           mkdir -p shots
-          (xcrun simctl launch --console-pty "$ID" com.blaisepalombo.vibecodedgolf -selftest > shots/log.txt 2>&1 &)
-          N=0
-          for _ in $(seq 1 600); do
-            NOW="$(grep -o 'SELFTEST [^:]*' shots/log.txt | sed -n "$((N+1))p" || true)"
-            if [ -z "$NOW" ]; then grep -q 'SELFTEST end' shots/log.txt && break; sleep 0.5; continue; fi
-            N=$((N+1)); NAME="${NOW#SELFTEST }"
-            case "$NAME" in tap|end) ;; *) sleep 3; echo "$NAME"; lim 20 xcrun simctl io "$ID" screenshot "shots/$NAME.png" >/dev/null ;; esac
+          APP=com.blaisepalombo.vibecodedgolf BAD=0
+          for S in online 1-tee 2-lava 3-putt 4-clubs 5-yinz 6-creator 7-home; do
+            (xcrun simctl launch --console-pty "$ID" $APP -scene "$S" > "shots/$S.txt" 2>&1 &)
+            for _ in $(seq 1 150); do grep -q 'SELFTEST READY' "shots/$S.txt" 2>/dev/null && break; sleep 1; done
+            sleep 3
+            echo "$S: $(grep SELFTEST "shots/$S.txt")"
+            grep -q 'SELFTEST READY' "shots/$S.txt" && ! grep -q 'SELFTEST ERROR' "shots/$S.txt" || BAD=1
+            lim 90 xcrun simctl io "$ID" screenshot "shots/$S.png" >/dev/null || BAD=1
+            sips -r 270 "shots/$S.png" >/dev/null
+            xcrun simctl terminate "$ID" $APP || true
           done
-          for f in shots/*.png; do
-            [ "$(sips -g pixelHeight "$f" | awk '/pixelHeight/{print $2}')" -gt "$(sips -g pixelWidth "$f" | awk '/pixelWidth/{print $2}')" ] && sips -r 270 "$f" >/dev/null || true
-          done
-          grep SELFTEST shots/log.txt || { tail -50 shots/log.txt; exit 1; }
-          if grep 'SELFTEST.*ERROR' shots/log.txt; then exit 1; fi
-          grep -q 'SELFTEST online:.*Your match' shots/log.txt
+          grep -q 'Your match' shots/online.txt || BAD=1
+          exit $BAD
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: shots, path: shots, retention-days: 7 }
