@@ -34,4 +34,4 @@ Run it locally with `python3 -m http.server`, then open http://localhost:8000.
 
 ## Credits
 
-Crowd sounds made with [ElevenLabs](https://elevenlabs.io), free plan, non-commercial use.
+Crowd sounds from [Freesound](https://freesound.org), all Creative Commons 0 (public domain, commercial use allowed): semccab 154399, kirbydx 175409, qubodup 182572, noah0189 264499, deleted_user_2104797 324895 and 324897, SoundsExciting 365132, Breviceps 462362.
