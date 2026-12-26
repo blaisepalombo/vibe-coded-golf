@@ -1,0 +1,2 @@
+SELFTEST READY golf://app/index.html | menu | 0 | Music on? Vibe Coded Golf Continue Frostfall, hole 2 New round Multiplayer Practice Yinz 
+com.blaisepalombo.vibecodedgolf: 21350

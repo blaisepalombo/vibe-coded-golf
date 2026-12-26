@@ -1,0 +1,2 @@
+SELFTEST READY golf://app/index.html | menu | 0 | Yinz Done + New Yinz Yinz 1 Yinzer Birdie Big Rick Nana Ace Bogey Bogey Edit Outfit Copy Delete 
+com.blaisepalombo.vibecodedgolf: 19472

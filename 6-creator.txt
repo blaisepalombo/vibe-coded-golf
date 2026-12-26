@@ -1,0 +1,2 @@
+SELFTEST READY golf://app/index.html | menu | 0 |  Random Cancel Save Character Outfit Face Eyes Brows Nose Mouth Hair Body Color Hair Bald Short Curly Long Ponytail Afro Mohawk Bun Spiky Pigtails Bob Swoop Pompadour Space buns Mullet Beard None Stub
+com.blaisepalombo.vibecodedgolf: 20263

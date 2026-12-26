@@ -1,0 +1,2 @@
+SELFTEST READY golf://app/index.html | aim | 0 | 
+com.blaisepalombo.vibecodedgolf: 18724
