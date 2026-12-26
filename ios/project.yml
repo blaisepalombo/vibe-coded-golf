@@ -26,7 +26,7 @@ targets:
     info:
       path: App/Info.plist
       properties:
-        CFBundleDisplayName: Vibe Golf
+        CFBundleDisplayName: Vibe Coded Golf
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSRequiresIPhoneOS: true

@@ -85,10 +85,27 @@ final class GameFiles: NSObject, WKURLSchemeHandler {
 @MainActor
 final class Bridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     weak var web: WKWebView?
-    private let light = UIImpactFeedbackGenerator(style: .light)
-    private let medium = UIImpactFeedbackGenerator(style: .medium)
-    private let heavy = UIImpactFeedbackGenerator(style: .heavy)
-    private let notice = UINotificationFeedbackGenerator()
+    private var light = UIImpactFeedbackGenerator(style: .light)
+    private var medium = UIImpactFeedbackGenerator(style: .medium)
+    private var heavy = UIImpactFeedbackGenerator(style: .heavy)
+    private var notice = UINotificationFeedbackGenerator()
+
+    override init() {
+        super.init()
+        NotificationCenter.default.addObserver(self, selector: #selector(cameBack), name: UIApplication.didBecomeActiveNotification, object: nil)
+    }
+
+    /// Sound and vibration both go dead while the app is away, so both start over when it returns.
+    @objc private func cameBack() {
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.playback, options: [.mixWithOthers])
+        try? session.setActive(true)
+        light = UIImpactFeedbackGenerator(style: .light)
+        medium = UIImpactFeedbackGenerator(style: .medium)
+        heavy = UIImpactFeedbackGenerator(style: .heavy)
+        notice = UINotificationFeedbackGenerator()
+        medium.prepare()
+    }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let body = message.body as? [String: Any] else { return }
