@@ -25,11 +25,16 @@ jobs:
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/build \
             CODE_SIGNING_ALLOWED=NO -quiet
       - name: Play it on a simulator
+        timeout-minutes: 14
         run: |
-          set -euo pipefail
+          set -uo pipefail
+          lim() { perl -e 'alarm shift; exec @ARGV' "$@"; }
           ID="$(xcrun simctl list devices available -j | python3 -c "import json,sys; print(next(d['udid'] for v in json.load(sys.stdin)['devices'].values() for d in v if 'Pro Max' in d['name']))")"
-          xcrun simctl bootstatus "$ID" -b
-          xcrun simctl install "$ID" ios/build/Build/Products/Debug-iphonesimulator/VibeCodedGolf.app
+          xcrun simctl list devices available | grep "Pro Max"
+          lim 300 xcrun simctl bootstatus "$ID" -b
+          sleep 20; echo booted
+          lim 200 xcrun simctl install "$ID" ios/build/Build/Products/Debug-iphonesimulator/VibeCodedGolf.app || exit 1
+          echo installed
           mkdir -p shots
           (xcrun simctl launch --console-pty "$ID" com.blaisepalombo.vibecodedgolf -selftest > shots/log.txt 2>&1 &)
           N=0
@@ -37,13 +42,13 @@ jobs:
             NOW="$(grep -o 'SELFTEST [^:]*' shots/log.txt | sed -n "$((N+1))p" || true)"
             if [ -z "$NOW" ]; then grep -q 'SELFTEST end' shots/log.txt && break; sleep 0.5; continue; fi
             N=$((N+1)); NAME="${NOW#SELFTEST }"
-            case "$NAME" in tap|end) ;; *) sleep 3; xcrun simctl io "$ID" screenshot "shots/$NAME.png" >/dev/null ;; esac
+            case "$NAME" in tap|end) ;; *) sleep 3; echo "$NAME"; lim 20 xcrun simctl io "$ID" screenshot "shots/$NAME.png" >/dev/null ;; esac
           done
           for f in shots/*.png; do
             [ "$(sips -g pixelHeight "$f" | awk '/pixelHeight/{print $2}')" -gt "$(sips -g pixelWidth "$f" | awk '/pixelWidth/{print $2}')" ] && sips -r 270 "$f" >/dev/null || true
           done
           grep SELFTEST shots/log.txt || { tail -50 shots/log.txt; exit 1; }
-          ! grep -q 'SELFTEST.*ERROR' shots/log.txt
+          if grep 'SELFTEST.*ERROR' shots/log.txt; then exit 1; fi
           grep -q 'SELFTEST online:.*Your match' shots/log.txt
       - uses: actions/upload-artifact@v4
         if: always()
