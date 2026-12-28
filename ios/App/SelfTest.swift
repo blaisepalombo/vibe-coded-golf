@@ -16,6 +16,7 @@ enum SelfTest {
         "5-yinz": tap + "T('[data-a=yinz]');for(const n of ['Yinzer','Birdie','Big Rick','Nana','Ace','Bogey']){T('[data-a=ynew]');T('[data-yp=fit]');T('[data-a=rnd]');document.querySelector('#gname').value=n;T('[data-a=ysave]')}1",
         "6-creator": tap + look + "T('[data-a=yinz]');T('[data-a=yface]');T('[data-tb=\"5\"]');1",
         "7-home": look + "1",
+        "8-challenge": look + "golf.chal(10);for(let i=0;i<200;i++)golf.tick(1/60);1",
     ]
 
     static func run(_ web: WKWebView) {

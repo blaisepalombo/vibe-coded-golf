@@ -13,7 +13,7 @@ concurrency:
 jobs:
   check:
     runs-on: macos-26
-    timeout-minutes: 38
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v5
       - run: ./ios/prepare.sh
@@ -25,7 +25,7 @@ jobs:
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/build \
             CODE_SIGNING_ALLOWED=NO -quiet
       - name: Play it on a simulator
-        timeout-minutes: 26
+        timeout-minutes: 38
         run: |
           set -uo pipefail
           lim() { perl -e 'alarm shift; exec @ARGV' "$@"; }
@@ -40,7 +40,7 @@ jobs:
             sleep 20
           done
           APP=com.blaisepalombo.vibecodedgolf BAD=0
-          for S in online 1-tee 2-lava 3-putt 4-clubs 5-yinz 6-creator 7-home; do
+          for S in online 1-tee 2-lava 3-putt 4-clubs 5-yinz 6-creator 7-home 8-challenge; do
             (xcrun simctl launch --console-pty "$ID" $APP -scene "$S" > "shots/$S.txt" 2>&1 &)
             for _ in $(seq 1 150); do grep -q 'SELFTEST READY' "shots/$S.txt" 2>/dev/null && break; sleep 1; done
             sleep 3
@@ -52,6 +52,21 @@ jobs:
             xcrun simctl terminate "$ID" $APP || true
           done
           grep -q 'Your match' shots/online.txt || BAD=1
+          # the same app on an iPad: it has to fill the screen
+          xcrun simctl shutdown "$ID" || true
+          PAD="$(xcrun simctl list devices available -j | python3 -c "import json,sys; print(next(d['udid'] for v in json.load(sys.stdin)['devices'].values() for d in v if 'iPad Pro' in d['name'] and '13' in d['name']))")"
+          lim 420 xcrun simctl bootstatus "$PAD" -b >> shots/boot.txt 2>&1 || true
+          sleep 20
+          lim 240 xcrun simctl install "$PAD" ios/build/Build/Products/Debug-iphonesimulator/VibeCodedGolf.app || BAD=1
+          for S in 7-home 8-challenge; do
+            (xcrun simctl launch --console-pty "$PAD" $APP -scene "$S" > "shots/pad-$S.txt" 2>&1 &)
+            for _ in $(seq 1 150); do grep -q 'SELFTEST READY' "shots/pad-$S.txt" 2>/dev/null && break; sleep 1; done
+            sleep 3
+            echo "::notice::pad $S: $(grep SELFTEST "shots/pad-$S.txt" | tr -d '\r' | tr '\n' ' ' | cut -c1-300)"
+            grep -q 'SELFTEST READY' "shots/pad-$S.txt" || BAD=1
+            lim 90 xcrun simctl io "$PAD" screenshot --type=jpeg "shots/pad-$S.jpg" >/dev/null || BAD=1
+            xcrun simctl terminate "$PAD" $APP || true
+          done
           exit $BAD
       - uses: actions/upload-artifact@v4
         if: always()

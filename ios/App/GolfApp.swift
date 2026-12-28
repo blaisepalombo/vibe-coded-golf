@@ -1,4 +1,5 @@
 import AVFoundation
+import StoreKit
 import SwiftUI
 import UIKit
 import WebKit
@@ -81,7 +82,7 @@ final class GameFiles: NSObject, WKURLSchemeHandler {
     func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {}
 }
 
-/// What the game asks the phone to do: tap, and open the share sheet.
+/// What the game asks the phone to do: tap, open the share sheet, and ask for a rating.
 @MainActor
 final class Bridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     weak var web: WKWebView?
@@ -111,6 +112,7 @@ final class Bridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         guard let body = message.body as? [String: Any] else { return }
         if let kind = body["buzz"] as? String { buzz(kind) }
         if let text = body["share"] as? String { share(text) }
+        if body["rate"] != nil, let scene = web?.window?.windowScene { AppStore.requestReview(in: scene) }
     }
 
     private func buzz(_ kind: String) {
