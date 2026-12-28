@@ -1,3 +1,4 @@
+import AudioToolbox
 import AVFoundation
 import StoreKit
 import SwiftUI
@@ -124,6 +125,10 @@ final class Bridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
             for i in 0..<5 {
                 DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 0.09) { self.heavy.impactOccurred() }
             }
+        case "turn":
+            // Somebody may have put the phone down, so this is the full vibration and not a light tap.
+            AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { AudioServicesPlaySystemSound(kSystemSoundID_Vibrate) }
         case "sand": light.impactOccurred()
         default: medium.impactOccurred(intensity: 0.7)
         }
