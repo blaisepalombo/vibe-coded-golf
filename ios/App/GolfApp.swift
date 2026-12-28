@@ -33,6 +33,10 @@ struct GameView: UIViewRepresentable {
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
         config.userContentController.add(context.coordinator, name: "golf")
+        // Somebody's own music keeps playing: the game leaves its songs out and plays only its sounds on top.
+        let other = AVAudioSession.sharedInstance().secondaryAudioShouldBeSilencedHint
+        config.userContentController.addUserScript(
+            WKUserScript(source: "window.otherOn=\(other)", injectionTime: .atDocumentStart, forMainFrameOnly: true))
 
         let web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = context.coordinator
@@ -95,12 +99,29 @@ final class Bridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     override init() {
         super.init()
         NotificationCenter.default.addObserver(self, selector: #selector(cameBack), name: UIApplication.didBecomeActiveNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(otherMusic), name: AVAudioSession.silenceSecondaryAudioHintNotification, object: nil)
+    }
+
+    private func tellMusic(_ on: Bool) {
+        web?.evaluateJavaScript("window.otherAudio&&otherAudio(\(on))", completionHandler: nil)
+    }
+
+    /// Music from another app just started, maybe from the headphones. iOS stops the game's own sound a moment later, so say it twice.
+    @objc nonisolated private func otherMusic(_ note: Notification) {
+        guard let raw = note.userInfo?[AVAudioSessionSilenceSecondaryAudioHintTypeKey] as? UInt,
+              AVAudioSession.SilenceSecondaryAudioHintType(rawValue: raw) == .begin else { return }
+        Task { @MainActor [weak self] in
+            self?.tellMusic(true)
+            try? await Task.sleep(for: .seconds(0.7))
+            if AVAudioSession.sharedInstance().secondaryAudioShouldBeSilencedHint { self?.tellMusic(true) }
+        }
     }
 
     /// Sound and vibration both go dead while the app is away, so both start over when it returns.
     @objc private func cameBack() {
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playback, options: [.mixWithOthers])
+        tellMusic(session.secondaryAudioShouldBeSilencedHint)
         try? session.setActive(true)
         light = UIImpactFeedbackGenerator(style: .light)
         medium = UIImpactFeedbackGenerator(style: .medium)
