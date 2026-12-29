@@ -1320,11 +1320,15 @@ addEventListener('keydown',e=>{if(!$('#ui').hidden)return;const k=e.key;if(k==='
 
 /* ---------- sound ---------- */
 let AC=null;/* 'playback' is heard with the phone on silent but stops other apps' music; 'ambient' mixes with it. The app says when other music is playing (OTH); a browser can't tell, so there turning the game's music off is the sign */
-let AST='',OTH=!!window.otherOn;const aud=()=>{const k=S.snd&&!OTH&&(NAT||!S.noMus)?'playback':'ambient';if(k===AST)return;AST=k;try{if(navigator.audioSession)navigator.audioSession.type=k}catch(e){}};
+let AST='',OTH=!!window.otherOn,HOLD=0,askT=0;const aud=()=>{const k=S.snd&&!OTH&&(NAT||!S.noMus)?'playback':'ambient';if(k===AST)return;AST=k;try{if(navigator.audioSession)navigator.audioSession.type=k}catch(e){}};
 /* iOS kills the sound engine when you leave the app, and waking the old one can leave it silent. So it is thrown away and a fresh one is made */
 const acDrop=()=>{const a=AC;AC=null;AST='';wakeN=0;MUS=null;AMB=null;crN=null;crEnd=0;musW=0;musT.was=null;if(a)try{a.close().catch(()=>{})}catch(e){}};let wakeN=0;
-window.otherAudio=v=>{v=!!v;if(v===OTH||v&&AC&&AC.state==='running'&&AST==='playback')return;OTH=v;const h=AC;acDrop();aud();if(h)wake()};
-const wake=()=>{aud();if(!S.snd||document.hidden)return;try{if(AC&&AC.state!=='running'&&++wakeN>2)acDrop();AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state!=='running')AC.resume().catch(()=>{});else wakeN=0}catch(e){}};
+/* in the app the game keeps quiet (HOLD) until the app has looked for other music, because its own sound would count as some. No answer means mix */
+const hold=()=>{OTH=true;acDrop();aud();clearTimeout(HOLD);HOLD=setTimeout(()=>otherAudio(true),5000)};
+window.otherAudio=v=>{const h=AC||HOLD;clearTimeout(HOLD);HOLD=0;if(AC&&!!v===OTH)return;OTH=!!v;acDrop();aud();if(h)wake()};window.audioHold=hold;
+/* something else took the sound: a song, a call. Ask who is playing before taking it back */
+const ask=()=>{if(HOLD)return;hold();const t=max(0,askT-Date.now());askT=Date.now()+t+3000;setTimeout(()=>{try{NAT.postMessage({music:1})}catch(e){}},t)};
+const wake=()=>{if(HOLD)return;aud();if(!S.snd||document.hidden)return;if(NAT&&AC&&AC.state==='interrupted')return ask();try{if(AC&&AC.state!=='running'&&++wakeN>2)acDrop();if(!AC){const a=AC=new(window.AudioContext||window.webkitAudioContext)();if(NAT){a.onstatechange=()=>{if(a===AC&&a.state==='interrupted'&&!document.hidden)ask()};try{navigator.mediaSession.metadata=new MediaMetadata({title:'Vibe Coded Golf',artwork:[{src:'icons/icon-512.png',sizes:'512x512',type:'image/png'}]})}catch(e){}}}if(AC.state!=='running')AC.resume().catch(()=>{});else wakeN=0}catch(e){}};
 let acT=-1,acS=0;const acWatch=dt=>{/* says it is running, but its clock has stopped */if(!AC||AC.state!=='running'){acS=0;return}if(AC.currentTime!==acT){acT=AC.currentTime;acS=0}else if((acS+=dt)>1.5){acS=0;acDrop();wake()}};
 const tone=(f,d,v=.15,ty='sine',at=0,f2=f)=>{if(!AC||!S.snd)return;const t=AC.currentTime+at,o=AC.createOscillator(),g=AC.createGain();o.type=ty;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0008,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d)};
 const noise=(d,v,f,at=0)=>{if(!AC||!S.snd)return;const n=AC.sampleRate*d|0,bf=AC.createBuffer(1,n,AC.sampleRate),a=bf.getChannelData(0);for(let i=0;i<n;i++)a[i]=(random()*2-1)*(1-i/n)**2;const s=AC.createBufferSource(),q=AC.createBiquadFilter(),g=AC.createGain();s.buffer=bf;q.type='bandpass';q.frequency.value=f;q.Q.value=.7;g.gain.value=v;s.connect(q).connect(g).connect(AC.destination);s.start(AC.currentTime+at)};
@@ -1393,7 +1397,7 @@ function ambT(dt){if(AC)aud();acWatch(dt);musT(dt);if(!AC||!W)return;if(CROWD&&S
  if((A.nx-=.2)<=0&&!paused){const L=LIFE[K].filter(q=>!(A.ck-A.at[q[0]]<REST[q[0]])),T=L.reduce((a,q)=>a+q[1],0);if(L.length){let k=random()*T,c=L[0][0];for(const q of L){if((k-=q[1])<0){c=q[0];break}}A.at[c]=A.ck;A.n[c]=(A.n[c]||0)+1;A.pf=.88+random()*.24;
   /* mostly far off: quieter, duller and closer to the middle */const d=sqrt(random()),g=AC.createGain(),f=AC.createBiquadFilter();g.gain.value=1-.65*d;f.type='lowpass';f.frequency.value=9000*(.3**d);f.connect(g).connect(ambOut(A,(random()*2-1)*(.8-.5*d)));CALL[c](A,f)}
   const Q=QUIET[K];A.nx=(Q[0]+random()*(Q[1]-Q[0]))*(random()<.2?1.8:1)}}
-let hadAC=false;document.addEventListener('visibilitychange',()=>{if(document.hidden){hadAC=!!AC;acDrop()}else if(hadAC)wake()});
+let hadAC=false;document.addEventListener('visibilitychange',()=>{if(document.hidden){hadAC=!!AC;acDrop()}else if(hadAC)wake()});if(window.holdFirst)hold();
 
 
 /* ================= emotes: anyone watching can perform beside the shot ================= */

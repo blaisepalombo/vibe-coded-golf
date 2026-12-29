@@ -33,10 +33,9 @@ struct GameView: UIViewRepresentable {
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
         config.userContentController.add(context.coordinator, name: "golf")
-        // Somebody's own music keeps playing: the game leaves its songs out and plays only its sounds on top.
-        let other = AVAudioSession.sharedInstance().secondaryAudioShouldBeSilencedHint
+        // The game stays quiet until checkMusic() has looked for somebody's own music.
         config.userContentController.addUserScript(
-            WKUserScript(source: "window.otherOn=\(other)", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+            WKUserScript(source: "window.otherOn=true;window.holdFirst=true", injectionTime: .atDocumentStart, forMainFrameOnly: true))
 
         let web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = context.coordinator
@@ -99,30 +98,45 @@ final class Bridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     override init() {
         super.init()
         NotificationCenter.default.addObserver(self, selector: #selector(cameBack), name: UIApplication.didBecomeActiveNotification, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(otherMusic), name: AVAudioSession.silenceSecondaryAudioHintNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(leaving), name: UIApplication.willResignActiveNotification, object: nil)
     }
 
-    private func tellMusic(_ on: Bool) {
-        web?.evaluateJavaScript("window.otherAudio&&otherAudio(\(on))", completionHandler: nil)
-    }
+    private var check = 0
 
-    /// Music from another app just started, maybe from the headphones. iOS stops the game's own sound a moment later, so say it twice.
-    @objc nonisolated private func otherMusic(_ note: Notification) {
-        guard let raw = note.userInfo?[AVAudioSessionSilenceSecondaryAudioHintTypeKey] as? UInt,
-              AVAudioSession.SilenceSecondaryAudioHintType(rawValue: raw) == .begin else { return }
+    /// Is another app playing? The game's own sound would count, so it stops for a moment first.
+    /// It only takes the sound for itself after a clear no. Otherwise it plays along with the music.
+    private func checkMusic() {
+        check += 1
+        let mine = check
+        web?.evaluateJavaScript("window.audioHold&&audioHold()", completionHandler: nil)
         Task { @MainActor [weak self] in
-            self?.tellMusic(true)
-            try? await Task.sleep(for: .seconds(0.7))
-            if AVAudioSession.sharedInstance().secondaryAudioShouldBeSilencedHint { self?.tellMusic(true) }
+            try? await Task.sleep(for: .seconds(0.4))
+            let session = AVAudioSession.sharedInstance()
+            var clear = 0
+            for _ in 0..<6 where clear < 2 {
+                try? await Task.sleep(for: .seconds(0.25))
+                clear = session.isOtherAudioPlaying || session.secondaryAudioShouldBeSilencedHint ? 0 : clear + 1
+            }
+            let other = clear < 2
+            guard let self, mine == self.check, UIApplication.shared.applicationState == .active else { return }
+            _ = try? await self.web?.evaluateJavaScript("window.otherAudio&&otherAudio(\(other));0")
         }
     }
+
+    /// Control Center or another app is coming up, and music may be about to start there. Let go of the sound first.
+    @objc private func leaving() {
+        check += 1
+        web?.evaluateJavaScript("window.audioHold&&audioHold()", completionHandler: nil)
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { checkMusic() }
 
     /// Sound and vibration both go dead while the app is away, so both start over when it returns.
     @objc private func cameBack() {
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playback, options: [.mixWithOthers])
-        tellMusic(session.secondaryAudioShouldBeSilencedHint)
         try? session.setActive(true)
+        checkMusic()
         light = UIImpactFeedbackGenerator(style: .light)
         medium = UIImpactFeedbackGenerator(style: .medium)
         heavy = UIImpactFeedbackGenerator(style: .heavy)
@@ -133,6 +147,7 @@ final class Bridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let body = message.body as? [String: Any] else { return }
         if let kind = body["buzz"] as? String { buzz(kind) }
+        if body["music"] != nil { checkMusic() }
         if let text = body["share"] as? String { share(text) }
         if body["rate"] != nil, let scene = web?.window?.windowScene { AppStore.requestReview(in: scene) }
     }

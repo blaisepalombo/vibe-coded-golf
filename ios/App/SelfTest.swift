@@ -35,7 +35,7 @@ enum SelfTest {
                 web.evaluateJavaScript(js) { _, error in
                     if let error { say("ERROR \(error)") }
                     after(16) {
-                        web.evaluateJavaScript("golf.stop=true;[location.href,golf.s.mode,golf.thumbs(),document.querySelector('#ui').innerText.replace(/\\s+/g,' ').slice(0,200)].join(' | ')") { value, error in
+                        web.evaluateJavaScript("golf.stop=true;[location.href,isSecureContext,navigator.audioSession&&navigator.audioSession.type,golf.ac()&&golf.ac().state,golf.s.mode,golf.thumbs(),document.querySelector('#ui').innerText.replace(/\\s+/g,' ').slice(0,200)].join(' | ')") { value, error in
                             if let error { say("ERROR \(error)") }
                             say("READY \(value ?? "")")
                         }
