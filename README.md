@@ -1,6 +1,6 @@
 # Vibe Coded Golf
 
-A 3D golf game for phones. One HTML file, WebGL2, no build step. 36 holes on six courses, 11 challenge holes, solo, pass-and-play, or live with friends.
+A 3D golf game for phones. One HTML file, WebGL2, no build step. 36 holes on six courses, 12 challenge holes, solo, pass-and-play, or live with friends.
 
 ## Put it online
 
