@@ -1,0 +1,2 @@
+SELFTEST READY golf://app/index.html | true | playback | running | aim | 0 | 
+com.blaisepalombo.vibecodedgolf: 19258

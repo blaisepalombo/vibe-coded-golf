@@ -1,0 +1,2 @@
+SELFTEST READY golf://app/index.html | true | playback | running | menu | 0 | Music on ? Vibe Coded Golf Play Multiplayer ChallengesPlinko Practice Yinz 
+com.blaisepalombo.vibecodedgolf: 29415
